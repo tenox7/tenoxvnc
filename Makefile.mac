@@ -1,0 +1,91 @@
+# Makefile.mac - the native macOS app, Cocoa, no X11: make -f Makefile.mac
+#   app      macbuild/TenoxVNC.app, ad hoc signed (the default)
+#   dmg      macbuild/TenoxVNC.dmg of it
+#   release  the dmg signed with a Developer ID, notarized and stapled;
+#            DEV_ID and NOTARY_PROFILE come from .env (see .env.example)
+# Universal (arm64 + x86_64), macOS 10.13 and later.  Needs GNU make, as
+# the one in the Xcode command line tools is.  "make macos" is still the
+# XQuartz build.
+
+-include .env
+
+CC = clang
+ARCHS = -arch arm64 -arch x86_64
+MINOS = -mmacosx-version-min=10.13
+CFLAGS = -O2 $(ARCHS) $(MINOS) -DCOCOA -I. -Imacos
+OBJCFLAGS = $(CFLAGS) -fobjc-arc -Wall
+LIBS = -framework Cocoa -framework Carbon -framework QuartzCore
+
+B = macbuild
+APP = $(B)/TenoxVNC.app
+DMG = $(B)/TenoxVNC.dmg
+STAGING = $(B)/dmg_staging
+VERSION = $(shell sed -n 's/.*TENOXVNC_VERSION "\(.*\)".*/\1/p' version.h)
+
+# corre.c hextile.c rre.c tight.c zlibenc.c zrle.c are #included by rfbproto.c
+SRCS = vncviewer.c argsresources.c rfbproto.c sockets.c misc.c caps.c \
+	vncauth.c d3des.c tunnel.c zlib.c jpeg.c
+MSRCS = macxt.m macdesk.m maccolor.m maccurs.m mackey.m macdlg.m macmisc.m
+OBJS = $(SRCS:%.c=$(B)/%.o) $(MSRCS:%.m=$(B)/%.o)
+HDRS = vncviewer.h rfbproto.h caps.h version.h macos/maccompat.h
+
+.PHONY: all app dmg release clean
+
+all: app
+
+$(B)/%.o: %.c $(HDRS)
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(B)/%.o: macos/%.m $(HDRS) macos/macvnc.h
+	@mkdir -p $(B)
+	$(CC) $(OBJCFLAGS) -c $< -o $@
+
+$(B)/rfbproto.o: rre.c corre.c hextile.c zlibenc.c tight.c zrle.c
+
+$(B)/tenoxvnc: $(OBJS)
+	$(CC) $(ARCHS) $(MINOS) $(OBJS) -o $@ $(LIBS)
+
+# $(1) = codesign options
+define bundle
+	@rm -rf $(APP)
+	@mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
+	cp macos/Info.plist $(APP)/Contents/
+	plutil -replace CFBundleShortVersionString -string "$(VERSION)" $(APP)/Contents/Info.plist
+	plutil -replace CFBundleVersion -string "$(VERSION)" $(APP)/Contents/Info.plist
+	cp macos/tenoxvnc.icns $(APP)/Contents/Resources/
+	cp $(B)/tenoxvnc $(APP)/Contents/MacOS/TenoxVNC
+	codesign --force $(1) $(APP)
+endef
+
+define build_dmg
+	@rm -rf $(STAGING) $(1)
+	@mkdir -p $(STAGING)
+	cp -R $(APP) $(STAGING)/
+	ln -s /Applications $(STAGING)/Applications
+	hdiutil create -volname TenoxVNC -srcfolder $(STAGING) -ov -format UDZO $(1)
+	@rm -rf $(STAGING)
+endef
+
+app: $(B)/tenoxvnc
+	$(call bundle,--sign -)
+
+dmg: app
+	$(call build_dmg,$(DMG))
+
+release: $(B)/tenoxvnc
+	@test -n "$(DEV_ID)" || { echo "DEV_ID not set - copy .env.example to .env and fill in"; exit 1; }
+	@test -n "$(NOTARY_PROFILE)" || { echo "NOTARY_PROFILE not set - copy .env.example to .env and fill in"; exit 1; }
+	$(call bundle,--options runtime --timestamp --sign "$(DEV_ID)")
+	$(call build_dmg,$(DMG))
+	codesign --force --timestamp --sign "$(DEV_ID)" $(DMG)
+	@# hdiutil sometimes leaves a diskimages-helper with a lock on the DMG; notarytool then hangs forever
+	@for p in $$(lsof -t $(DMG) 2>/dev/null); do \
+		ps -o comm= -p $$p | grep -q diskimages-helper && { echo "killing stale diskimages-helper $$p"; kill -9 $$p; }; \
+	done; true
+	xcrun notarytool submit $(DMG) --keychain-profile "$(NOTARY_PROFILE)" --wait
+	xcrun stapler staple $(DMG)
+	@echo "Signed + notarized: $(DMG), version $(VERSION)"
+
+clean:
+	rm -rf $(B)

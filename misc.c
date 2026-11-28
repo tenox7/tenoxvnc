@@ -120,7 +120,8 @@ RfbValidServerStringLength(CARD32 len, size_t extra)
   return RfbCheckAddSize((size_t)len, extra, &total);
 }
 
-#ifndef _WIN32		/* the rest is X only; win32/ has its own */
+#ifndef _WIN32		/* the rest is X only; win32/ and macos/ have their own */
+#ifndef COCOA
 
 Dimension dpyWidth, dpyHeight;
 Atom wmDeleteWindow, wmState;
@@ -547,4 +548,5 @@ IconifyNamedWindow(Window w, char *name, Bool undo)
   return False;
 }
 
+#endif /* !COCOA */
 #endif /* !_WIN32 */

@@ -1,6 +1,6 @@
 # TenoxVNC
 
-VNC viewer for vintage Unix, VMS & Windows in plain C and X11 Win32/GDI. 
+VNC viewer for vintage Unix, VMS, Windows & macOS in plain C, X11, Win32/GDI and Cocoa.
 
 Based on TightVNC, with TigerVNC feature backports (dynamic desktop resizing, continuous updates, fence, desktop name, ZRLE).
 
@@ -55,6 +55,16 @@ out, since an X visual cannot change under a window that is already up.
 - OpenVMS 7.x; 8.x
 - Windows NT 3.x; 4.x
 - PINT 3.5 and 4.0 (Windows NT on the Raspberry Pi)
+- macOS 10.13 and up, Intel and Apple Silicon (`tenoxvnc-macos.dmg`)
+
+## Build for macOS
+
+```
+make -f Makefile.mac          # macbuild/TenoxVNC.app
+make -f Makefile.mac release  # signed and notarized macbuild/TenoxVNC.dmg
+```
+
+On the Mac, Command is Alt. Option types its characters. F8 is Fn-F8.
 
 ## Build for PINT
 

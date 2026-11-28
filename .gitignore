@@ -16,3 +16,7 @@ cxx_repository
 # the VMS NFS client stores VMS file attributes in .$ADF$ companion files
 .$ADF$*
 .nfs.*
+# make -f Makefile.mac
+macbuild/
+# signing identity for make -f Makefile.mac release
+.env
