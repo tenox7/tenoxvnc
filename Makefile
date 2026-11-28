@@ -48,7 +48,10 @@ all:
 	  ReliantUNIX*) t=reliant;; \
 	  SINIX-Z) t=sinixz;; \
 	  dgux)    t=dgux;; \
-	  *) echo "$$s not known here, building with the defaults"; t=$(TARGET);; \
+	  *) case "$$r $$m" in \
+	       "4.0 i386") t=dellunix;; \
+	       *) echo "$$s not known here, building with the defaults"; t=$(TARGET);; \
+	     esac;; \
 	esac; \
 	echo "=> make $$t"; \
 	$(MAKE) $$t
@@ -176,6 +179,22 @@ reliant:
 sinixz:
 	$(MAKE) CC=/usr/local/bin/gcc CFLAGS="-O2 $(INCS) -DMITSHM $(DEFS)" \
 	  LDFLAGS="-lXt -lXext -lX11 -lsocket -lnsl -lm -lc /usr/ucblib/libucb.a" $(TARGET)
+
+# Dell UNIX System V Release 4.0 Issue 2.2 (Intel): Dell's cc in ANSI mode
+# (-Xa; its default, -Xt, keeps K&R's unsigned promotions). X11R5 is in
+# /usr/X5 (/usr/lib's libX11.so is X11R4's). Its SVR4.0 libc has no
+# strcasecmp, so libucb comes after -lc, as on SINIX-Z. Its cc refuses
+# -c with -o x.o ("-o would overwrite x.o"), so the .c.o rule above does not
+# work: this compiles each file in a loop. uname -s is the host's name, so
+# "all" picks this for release 4.0 on i386.
+DELLUNIX_CC = cc -Xa -O $(INCS) -I/usr/X5/include -DMITSHM $(DEFS)
+
+dellunix:
+	@for f in $(VIEWER_SRCS) zlib.c jpeg.c; do \
+	  echo "$(DELLUNIX_CC) -c $$f"; $(DELLUNIX_CC) -c $$f || exit 1; \
+	done
+	cc -o $(TARGET) $(OBJECTS) -L/usr/X5/lib -lXt -lXext -lX11 -lsocket -lnsl -lm \
+	  -lc /usr/ucblib/libucb.a
 
 # DG/UX R4.20 ships gcc 2.7.2 as its system compiler. Its X11R5 has MIT-SHM
 # in libXext but no XShm.h, so like hpux9 this builds without it. Its cpp

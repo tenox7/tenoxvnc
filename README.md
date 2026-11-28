@@ -45,6 +45,7 @@ out, since an X visual cannot change under a window that is already up.
 
 - AIX 4.x; 5.x
 - DG/UX 4.x
+- Dell UNIX SVR4 2.2
 - HP-UX 10.x; 11.x
 - IRIX 5.x; 6.x
 - Tru64 (DEC Unix / OSF/1) 5.x

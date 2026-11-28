@@ -25,6 +25,10 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+/* Dell UNIX (SVR4.0) has no S_ISLNK; after stat() it is never true anyway */
+#ifndef S_ISLNK
+#define S_ISLNK(m) 0
+#endif
 #include <vncviewer.h>
 
 /* True if there was -tunnel or -via option in the command line. */
