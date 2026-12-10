@@ -48,6 +48,15 @@ VaArgs(va_list ap, Arg *args)
   return n;
 }
 
+/* R3 shells don't take the keyboard by default: without the input hint the
+   window manager gives them no focus (no keys, no lit title bar). */
+static Cardinal
+ShellArgs(va_list ap, Arg *args)
+{
+  XtSetArg(args[0], XtNinput, True);
+  return 1 + VaArgs(ap, args + 1);
+}
+
 
 /*
  * R3 has no fallback resources.  Put them in the display's database: the
@@ -77,7 +86,7 @@ XtVaAppInitialize(XtAppContext *app, String appClass,
 		  int *argc, String *argv, String *fallback, ...)
 {
   Display *d;
-  Arg args[MAX_ARGS];
+  Arg args[MAX_ARGS + 1];
   Cardinal n;
   va_list ap;
 
@@ -94,7 +103,7 @@ XtVaAppInitialize(XtAppContext *app, String appClass,
     AddFallback(d, fallback);
 
   va_start(ap, fallback);
-  n = VaArgs(ap, args);
+  n = ShellArgs(ap, args);
   va_end(ap);
 
   return XtAppCreateShell("vncviewer", appClass, applicationShellWidgetClass,
@@ -117,12 +126,12 @@ XtVaCreateManagedWidget(String name, WidgetClass wc, Widget parent, ...)
 Widget
 XtVaCreatePopupShell(const char *name, WidgetClass wc, Widget parent, ...)
 {
-  Arg args[MAX_ARGS];
+  Arg args[MAX_ARGS + 1];
   Cardinal n;
   va_list ap;
 
   va_start(ap, parent);
-  n = VaArgs(ap, args);
+  n = ShellArgs(ap, args);
   va_end(ap);
   return XtCreatePopupShell((String)name, wc, parent, args, n);
 }
