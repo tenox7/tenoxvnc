@@ -28,6 +28,7 @@
  */
 
 #include <vncviewer.h>
+#include <ctype.h>
 #include <descrip.h>
 #include <iodef.h>
 #include <ssdef.h>
@@ -110,3 +111,40 @@ VmsPrompt(const char *prompt, Bool echo)
 
   return buf;
 }
+
+
+#ifdef VMS_OLD_CRTL
+
+/* DEC C's library before OpenVMS 7.0 lacks these.  See vms.h. */
+
+int
+VmsStrncasecmp(const char *a, const char *b, size_t n)
+{
+  int ca, cb;
+
+  for (; n > 0; a++, b++, n--) {
+    ca = tolower((unsigned char)*a);
+    cb = tolower((unsigned char)*b);
+    if (ca != cb || ca == '\0')
+      return ca - cb;
+  }
+  return 0;
+}
+
+int
+VmsStrcasecmp(const char *a, const char *b)
+{
+  return VmsStrncasecmp(a, b, (size_t)-1);
+}
+
+char *
+VmsStrdup(const char *s)
+{
+  char *p = malloc(strlen(s) + 1);
+
+  if (p)
+    strcpy(p, s);
+  return p;
+}
+
+#endif /* VMS_OLD_CRTL */

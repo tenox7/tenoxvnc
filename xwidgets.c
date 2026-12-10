@@ -695,6 +695,9 @@ XwKey(XwPanel *p, XKeyEvent *ev)
     it = NULL;
 
   n = XLookupString(ev, text, sizeof(text) - 1, &ks, NULL);
+#ifdef __VMS
+  ks = VmsKeysym(ks);
+#endif
 
   switch (ks) {
 

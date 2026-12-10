@@ -1,6 +1,11 @@
 $! TenoxVNC build procedure for OpenVMS (DECwindows X11)
 $!
-$! Tested on VAX/VMS V7.3 with Compaq C V6.4 and DECwindows Motif.
+$! Tested on VAX/VMS V7.3 with Compaq C V6.4 and DECwindows Motif, and on
+$! VAX/VMS V5.5-2 with DEC C V5.6 and DECwindows XUI.
+$!
+$! Before OpenVMS 7.0, DEC C finds no <sys/...> headers: the VMS5 folder has
+$! them.  XUI has an X11R3 Xt, in DECW$DWTLIBSHR: XUI.C has the R4 calls
+$! (XUI.OPT links it).
 $!
 $! Links against nothing but Xlib, Xt and Xext.  MIT-SHM is not defined:
 $! there is no System V shared memory on VMS.
@@ -38,6 +43,10 @@ $!
 $! Make #include <X11/...> resolve to the DECwindows headers
 $ IF F$TRNLNM("X11") .EQS. "" THEN DEFINE/NOLOG X11 DECW$INCLUDE
 $!
+$ OLD = F$EXTRACT(1, 1, F$GETSYI("VERSION")) .LTS. "7"
+$ OPT = "TENOXVNC.OPT"
+$ IF F$SEARCH("SYS$SHARE:DECW$XTLIBSHRR5.EXE") .EQS. "" THEN OPT = "XUI.OPT"
+$!
 $ IF F$PARSE(WORK) .EQS. "" THEN CREATE/DIRECTORY 'WORK'
 $ SAY "Work directory: ", WORK
 $ GOSUB PURGEWORK
@@ -46,7 +55,18 @@ $! The Zlib-encoding handler is ZLIBENC.C because the vendored library is
 $! ZLIB.C and the two cannot share a name.
 $ SAY "Copying sources..."
 $ COPY 'SRC'*.C;*,'SRC'*.H;* 'WORK'*
-$ COPY 'SRC'TENOXVNC.OPT 'WORK'*
+$ COPY 'SRC''OPT' 'WORK'*
+$ IF .NOT. OLD THEN GOTO COPIED
+$! <sys/time.h> is [.SYS]TIME.H in an include directory
+$ V5 = SRC - "]" + ".VMS5"
+$ W = WORK - "]"
+$ CREATE/DIRECTORY 'W'.SYS]
+$ CREATE/DIRECTORY 'W'.NETINET]
+$ CREATE/DIRECTORY 'W'.ARPA]
+$ COPY 'V5'.SYS]*.H;* 'W'.SYS]*
+$ COPY 'V5'.NETINET]*.H;* 'W'.NETINET]*
+$ COPY 'V5'.ARPA]*.H;* 'W'.ARPA]*
+$ COPIED:
 $!
 $ SET DEFAULT 'WORK'
 $!
@@ -63,6 +83,19 @@ $ CFLAGS = DEFS + -
            "/STANDARD=RELAXED" + -
            "/NOLIST" + -
            "/WARNINGS=DISABLE=(BADHEXCONST,PTRMISMATCH1)"
+$! DEC C 5 has no /NAMES=SHORTENED and no /STANDARD=RELAXED (it is relaxed
+$! already), and XUI's Xlib.h declares few of its functions.  XUI's
+$! Intrinsic.h says "#include types", a text module DEC C 5 does not find:
+$! the macro makes it <types.h>.
+$ IF .NOT. OLD THEN GOTO NEWCC
+$ DEFS = "/DEFINE=(""types=<types.h>"""
+$ IF P1 .EQS. "STATS" THEN DEFS = DEFS + ",VNCSTATS"
+$ CFLAGS = DEFS + ")" + -
+           "/INCLUDE_DIRECTORY=([])" + -
+           "/NAMES=UPPERCASE" + -
+           "/NOLIST" + -
+           "/WARNINGS=DISABLE=(IMPLICITFUNC,PTRMISMATCH,GLOBALEXT,LONGEXTERN)"
+$ NEWCC:
 $!
 $! /NOLIST is explicit because CC defaults to /LIST in a batch job, which
 $! would drop 50-odd .LIS files alongside the objects.
@@ -78,7 +111,7 @@ $ LIST = "ARGSRESOURCES CAPS COLOR CURSOR D3DES DESKTOP DIALOGS FULLSCREEN"
 $ GOSUB COMPILE
 $ LIST = "LISTEN MISC POPUP RFBPROTO SELECTION SHM SOCKETS STATS TUNNEL"
 $ GOSUB COMPILE
-$ LIST = "VNCAUTH VNCVIEWER VMS XWIDGETS SCROLL"
+$ LIST = "VNCAUTH VNCVIEWER VMS XWIDGETS SCROLL XUI"
 $ GOSUB COMPILE
 $!
 $! zlib and jpeg are one source and one header each now, all at the top level.
@@ -90,7 +123,7 @@ $ SAY "Linking..."
 $! /NOMAP for the same reason as /NOLIST - LINK defaults to /MAP in batch
 $ LINK/NOMAP/EXECUTABLE=TENOXVNC.EXE VNCVIEWER.OBJ, -
       TENOXVNC.OLB/LIBRARY, -
-      TENOXVNC.OPT/OPTIONS
+      'OPT'/OPTIONS
 $ IF .NOT. $STATUS THEN GOTO ERROR
 $!
 $ SET DEFAULT 'SRC'
@@ -133,6 +166,11 @@ $! Empty and remove the work directory contents, including the CXX_REPOSITORY
 $! subdirectory CC creates for /NAMES=SHORTENED - a plain *.*;* cannot delete
 $! a directory file that still has files in it.
 $ PURGEWORK:
+$ W = WORK - "]"
+$ IF F$SEARCH(W + ".SYS]*.*") .NES. "" THEN DELETE/NOCONFIRM 'W'.SYS]*.*;*
+$ IF F$SEARCH(W + ".NETINET]*.*") .NES. "" THEN -
+     DELETE/NOCONFIRM 'W'.NETINET]*.*;*
+$ IF F$SEARCH(W + ".ARPA]*.*") .NES. "" THEN DELETE/NOCONFIRM 'W'.ARPA]*.*;*
 $ IF F$SEARCH(REPO + "*.*") .NES. "" THEN DELETE/NOCONFIRM 'REPO'*.*;*
 $ IF F$SEARCH(WORK + "CXX_REPOSITORY.DIR") .NES. "" THEN -
      DELETE/NOCONFIRM 'WORK'CXX_REPOSITORY.DIR;*

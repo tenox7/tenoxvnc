@@ -586,6 +586,9 @@ SendRFBEvent(Widget w, XEvent *ev, String *params, Cardinal *num_params)
   case KeyPress:
   case KeyRelease:
     XLookupString(&ev->xkey, keyname, 256, &ks, NULL);
+#ifdef __VMS
+    ks = VmsKeysym(ks);
+#endif
 
     if (IsModifierKey(ks)) {
       ks = XKeycodeToKeysym(dpy, ev->xkey.keycode, 0);

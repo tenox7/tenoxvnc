@@ -53,7 +53,7 @@ out, since an X visual cannot change under a window that is already up.
 - SCO UnixWare 7.x
 - SINIX-N & Z 5.x 
 - SunOS 4.x; 5.x (Solaris)
-- OpenVMS 7.x; 8.x
+- VAX/VMS 5.5 (DECwindows XUI); OpenVMS 7.x; 8.x
 - Windows NT 3.x; 4.x
 - PINT 3.5 and 4.0 (Windows NT on the Raspberry Pi)
 - macOS 10.13 and up, Intel and Apple Silicon (`tenoxvnc-macos.dmg`)

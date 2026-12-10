@@ -36,6 +36,38 @@
 
 #define Pause VncPause
 
+/*
+ * DEC C's library before OpenVMS 7.0 (VAX/VMS 5.5) has no strcasecmp,
+ * strdup or ioctl: vms.c has the first ones, and without FIONBIO the socket
+ * stays blocking and is read only when select() says so.  The vms5 folder
+ * has the <sys/...> headers that DEC C 5 does not find.
+ */
+
+#if defined(__CRTL_VER) && __CRTL_VER < 70000000
+#define VMS_OLD_CRTL
+#define strcasecmp VmsStrcasecmp
+#define strncasecmp VmsStrncasecmp
+#define strdup VmsStrdup
+extern int VmsStrcasecmp(const char *a, const char *b);
+extern int VmsStrncasecmp(const char *a, const char *b, size_t n);
+extern char *VmsStrdup(const char *s);
+#endif
+
+/* DECwindows XUI, the X of VMS 5.x, has an X11R3 Xt */
+
+#ifndef XtSpecificationRelease
+#include "xui.h"
+#endif
+
+/*
+ * A DEC keyboard (LK201, LK401) has no BackSpace: its <X] key gives Delete
+ * and DEC programs erase backwards with it.  Its Remove key (DEC's vendor
+ * keysym) deletes forward.
+ */
+
+#define VmsKeysym(ks) ((ks) == XK_Delete ? XK_BackSpace : \
+		       (ks) == 0x1000FF00 ? XK_Delete : (ks))
+
 /* vms.c */
 
 extern Bool VmsSocketReady(int sock, int msec);

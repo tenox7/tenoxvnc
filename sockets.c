@@ -156,6 +156,14 @@ ReadSock(char *p, unsigned int n)
     if (sessionRestartPending)
       return -1;
 
+#ifdef VMS_OLD_CRTL
+    /* blocking socket: read only what is there (see SetNonBlocking) */
+    if (!VmsSocketReady(rfbsock, 0)) {
+      ProcessXtEvents();
+      continue;
+    }
+#endif
+
     i = read(rfbsock, p, n);
 
     STATS(if (i > 0) { vncStats.sockIn += i; vncStats.sockReads++; });
@@ -464,7 +472,10 @@ AcceptTcpConnection(int listenSock)
 Bool
 SetNonBlocking(int sock)
 {
-#ifdef __VMS
+#ifdef VMS_OLD_CRTL
+  /* No ioctl() before OpenVMS 7.0.  The socket stays blocking, and
+     ReadSock reads it only when select() says there is something. */
+#elif defined(__VMS)
   /* VMS fcntl() accepts F_SETFL on a socket and returns -1 without setting
      anything; FIONBIO is the way to do it there. */
   int one = 1;
